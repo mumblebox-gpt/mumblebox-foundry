@@ -46,6 +46,12 @@ New-Item -ItemType Directory -Force C:\Tools\foundry-texture-models
 
 The wrapper source is used by the isolated worker; do not install it as another active ComfyUI custom-node pack. No model weights need to be downloaded at this point. The texture stage obtains its pinned snapshots on first use. The default DINOv3 acquisition uses the documented public distribution with checksum verification; it does not depend on Meta's Hugging Face approval queue. Alternate resources can have separate access requirements.
 
+## Hi3D maintenance in Preview 37
+
+New Single Image or Text runs use 1024 refinement. Saved choices, including 1536, remain unchanged; select 1024 explicitly when you want that setting on an existing run. CPU offload still uses system RAM while computing on CUDA.
+
+Pinokio Install and Repair verify and apply the pinned Hi3D pass-buffer correction. An independently managed external Hi3D service is not modified automatically. Startup pressure checks catch already-critical RAM, Windows commit and VRAM conditions; they do not establish the peak requirement of a selected asset or qualify every 20 GB GPU workload.
+
 ## 3. Hi3D workbench
 
 This preview integrates the local [T8 Hi3D workbench](https://github.com/T8mars/Comfyui-Hi3d-T8). It provides the service used by Foundry's bridge. Setup installs code/dependencies, not models unless explicitly requested.

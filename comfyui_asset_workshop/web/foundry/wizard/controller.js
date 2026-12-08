@@ -6,7 +6,7 @@ import {request} from "../services.js";
 import {dialog} from "../dialogs.js";
 import {modelAccessError} from "../connection-help.js";
 import {referenceFilename,syncWizardGraph,syncWizardOutputs,wizardStateKey,clearWizardState,savedWizardState,savedSingleWizardState,rememberPreviousSession} from "../graph-adapter.js";
-import {initialState,copyRunConfiguration} from "./session.js";
+import {initialState,copyRunConfiguration,retainRefinementSetting} from "./session.js";
 import {exportChoices,validateExports} from "./export-choices.js";
 import {FIRST_USE_MESSAGE} from "../activity-state.js";
 import {overallProgress} from "../overall-progress.js";
@@ -57,6 +57,7 @@ export class Wizard {
         if(this.runId){
             try{
                 this.run=await request("wizard/runs/"+this.runId);
+                this.draft=retainRefinementSetting(this.draft,this.run);
                 if(this.agentRunId){
                     const r=this.run;
                     this.draft=copyRunConfiguration(this.draft,r);

@@ -119,7 +119,7 @@ export function optionsPage(w){
     return el("div",{},hint(msg("mesh.pixal3d_trellis_2_will_construct_the_initial_mesh_from_your_four_views_hi3d")),
         el("div",{class:"wizard-columns"},
             select(w,"shape_resolution",msg("mesh.initial_mesh_detail"),[[1024,msg("mesh.1024_default")],[1536,msg("mesh.1536_experimental")],[2048,msg("mesh.2048_experimental")]],msg("mesh.higher_detail_requires_more_memory_and_time")),
-            select(w,"refine_resolution",msg("mesh.refinement_detail"),[[512,msg("mesh.512_faster")],[1024,msg("mesh.1024_intermediate")],[1536,msg("mesh.1536_default")]],msg("mesh.choose_more_detail_when_the_subject_needs_it_higher_settings_use_more_memory"))),
+            select(w,"refine_resolution",msg("mesh.refinement_detail"),[[512,msg("mesh.512_faster")],[1024,msg(w.single?"mesh.1024_default":"mesh.1024_intermediate")],[1536,w.single?'1536':msg("mesh.1536_default")]],msg("mesh.choose_more_detail_when_the_subject_needs_it_higher_settings_use_more_memory"))),
         advanced,el("div",{class:"note-panel"},hint(msg("mesh.recommended_defaults_are_loaded_your_changes_take_priority"))),
         w.nav({next:()=>w.start("mesh"),note:msg("mesh.clicking_next_generates_the_initial_mesh_refines_it_once_with_hi3d_and_clean")}));
 }

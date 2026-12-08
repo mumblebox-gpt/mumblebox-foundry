@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {initialState,retainSession,copyRunConfiguration} from '../web/foundry/wizard/session.js';
+import {initialState,retainSession,copyRunConfiguration,retainRefinementSetting} from '../web/foundry/wizard/session.js';
 const saved={page:5,runId:'finished',draft:{name:'Alien',references:[{filename:'alien.png'}]}};
 const fresh=initialState(saved);
 assert.equal(fresh.page,1);assert.equal(fresh.runId,null);assert.equal(fresh.draft.name,'');
@@ -24,3 +24,17 @@ assert.equal(defaults.references.length,0);
 const modern=copyRunConfiguration(defaults,{...legacy,turnaround_model:'qwen_edit_2511'});
 assert.equal(modern.turnaround_model,'qwen_edit_2511');
 console.log('Legacy agent-opened runs retain missing-field defaults and independent input copies.');
+
+const oldSingle={...legacy,method:'single-image',overrides:{},settings:{refine_resolution:1536}};
+const retainedSingle=copyRunConfiguration(defaults,oldSingle);
+assert.equal(retainedSingle.overrides.refine_resolution,1536,'A changed default must not retune an existing asset');
+assert.equal(oldSingle.overrides.refine_resolution,undefined,'Reading saved settings must not modify the saved object');
+const explicitSingle=copyRunConfiguration(defaults,{...oldSingle,overrides:{refine_resolution:512}});
+assert.equal(explicitSingle.overrides.refine_resolution,512);
+const resumedSingle=retainRefinementSetting(defaults,oldSingle);
+assert.equal(resumedSingle.overrides.refine_resolution,1536,'Ordinary resume keeps the saved resolved detail');
+assert.equal(defaults.overrides.refine_resolution,undefined,'Resume does not mutate its draft input');
+const chosenDetail={...defaults,overrides:{refine_resolution:1024}};
+assert.equal(retainRefinementSetting(chosenDetail,oldSingle),chosenDetail,'An explicit draft detail wins');
+assert.equal(retainRefinementSetting(defaults,{...oldSingle,method:'turnaround'}),defaults,'Other methods retain their existing defaults');
+console.log('Saved Single Image refinement survives both restoration paths and explicit choices.');

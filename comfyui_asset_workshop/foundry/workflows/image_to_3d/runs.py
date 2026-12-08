@@ -175,6 +175,11 @@ class WizardRuns:
     def update(self, ident, data):
         run=self.get(ident)
         if ident in self.tasks:raise ValueError("Wait for this stage or cancel it before changing its inputs.")
+        if run.get('method')=='single-image' and isinstance(data.get('overrides',{}),dict):
+            saved_resolution=run.get('settings',{}).get('refine_resolution')
+            if saved_resolution in (512,1024,1536) and 'refine_resolution' not in data.get('overrides',{}):
+                # A new-install default must not silently retune an existing asset.
+                data={**data,'overrides':{**data.get('overrides',{}),'refine_resolution':saved_resolution}}
         revised=self.validate(data)
         if revised.get("method")!=run.get("method","turnaround"):raise ValueError("Start a new asset to change its workflow method.")
         if ident in self.tasks:raise ValueError("This stage started while the inputs were being checked. Wait or cancel before changing them.")

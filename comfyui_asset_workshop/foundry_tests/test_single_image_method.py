@@ -5,6 +5,15 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from foundry.workflows.image_to_3d.definition import resolve_settings
 
 class SingleImageMethod(unittest.TestCase):
+    def test_balanced_default_matches_capabilities_and_preserves_explicit_detail(self):
+        from foundry.workflows.single_image import definition as single
+        resolved = single.resolve_settings('default', {})
+        self.assertEqual(resolved['refine_resolution'], 1024)
+        self.assertEqual(single.DEFAULTS['refine_resolution'], resolved['refine_resolution'])
+        self.assertEqual(single.resolve_settings('default', {'refine_resolution':1536})['refine_resolution'],1536)
+        self.assertEqual(single.resolve_settings('default', {'refine_resolution':512})['refine_resolution'],512)
+        self.assertEqual(resolve_settings('default', {})['refine_resolution'],1536)
+
     def recipe(self):
         from foundry.workflows.single_image import graph
         return graph

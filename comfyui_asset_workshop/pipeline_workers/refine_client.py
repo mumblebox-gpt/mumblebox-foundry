@@ -159,28 +159,35 @@ class Hi3DRefine:
         imagebuf=io.BytesIO();im.save(imagebuf,format='PNG')
         v,f=arrays(mesh);meshbuf=io.BytesIO();np.savez_compressed(meshbuf,vertices=v,faces=f)
         mm.throw_exception_if_processing_interrupted()
+        mm.unload_all_models();mm.soft_empty_cache()
+        from .refine_memory import preflight, failure_message
+        admission=preflight(resolution,cpu_offload)
+        mm.throw_exception_if_processing_interrupted()
         imageitem=upload(backend,'reference.png',imagebuf.getvalue())
         mm.throw_exception_if_processing_interrupted()
         meshitem=upload(backend,'coarse.npz',meshbuf.getvalue())
         mm.throw_exception_if_processing_interrupted()
-        mm.unload_all_models();mm.soft_empty_cache()
         job=request(backend['url'],'/api/jobs',{'image':imageitem['id'],'mesh':meshitem['id'],'resolution':resolution,'steps':steps,'seed':seed,'offload':cpu_offload,'attention':attention})
         started=time.monotonic()
         jid=job['id'];pbar=ProgressBar(steps*({512:1,1024:2,1536:3}[resolution]))
         from .activity import update as worker_update, remove as worker_remove
         worker_key='hi3d:'+jid
         worker_update(worker_key,'Hi3D refinement')
+        last_phase='starting'
         try:
             while True:
                 if time.monotonic()-started>3600:raise TimeoutError('Hi3D exceeded one hour')
                 mm.throw_exception_if_processing_interrupted()
                 j=request(backend['url'],'/api/jobs/'+jid)
                 if j['state']=='succeeded':break
-                if j['state'] in {'failed','cancelled','interrupted'}:raise RuntimeError(j.get('message','Hi3D 未完成'))
+                if j['state'] in {'failed','cancelled','interrupted'}:
+                    raise RuntimeError(failure_message(j,jid,last_phase))
                 event=j.get('event',{})
                 # The service emits these events only after model construction.
                 # CPU offload is reported explicitly; do not claim full GPU residency.
                 phase=event.get('stage',j.get('stage'))
+                if phase in {'loading','conditioning','sampling','decoding','extracting','postprocessing','exporting'}:
+                    last_phase=phase
                 if phase in {'conditioning','sampling','decoding','extracting','postprocessing','exporting'}:
                     worker_update(worker_key,'Hi3D refinement','loaded',device='CPU offload enabled' if cpu_offload else 'GPU')
                 if event.get('stage')=='sampling' and 'step' in event and 'pass_index' in event:pbar.update_absolute(event['pass_index']*steps+event['step'])
@@ -193,6 +200,7 @@ class Hi3DRefine:
             worker_remove(worker_key)
         result=request(backend['url'],f'/api/jobs/{jid}/files/refined.npz',raw=True)
         with np.load(io.BytesIO(result),allow_pickle=False) as data:output=mesh_value(data['vertices'].copy(),data['faces'].copy())
-        return (output,json.dumps(j['report'],ensure_ascii=False),jid)
+        report={**j['report'],'foundry_memory_admission':admission}
+        return (output,json.dumps(report,ensure_ascii=False),jid)
     @classmethod
     def IS_CHANGED(cls,**kw):return float('nan')  # External artifacts never silently reuse Comfy's cache.

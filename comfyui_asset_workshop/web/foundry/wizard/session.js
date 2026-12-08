@@ -18,5 +18,11 @@ export function copyRunConfiguration(defaults,run) {
     for(const field of ['name','references','category','turnaround_model','profile','overrides','selection','image_creation']) {
         if(run[field]!==undefined)draft[field]=structuredClone(run[field]);
     }
-    return draft;
+    return retainRefinementSetting(draft,run);
+}
+
+export function retainRefinementSetting(draft,run) {
+    const saved=run?.settings?.refine_resolution;
+    if(run?.method!=='single-image'||![512,1024,1536].includes(saved)||draft.overrides?.refine_resolution!==undefined)return draft;
+    return {...draft,overrides:{...draft.overrides,refine_resolution:saved}};
 }

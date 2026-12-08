@@ -6,6 +6,29 @@ from unittest.mock import patch
 import bootstrap
 
 class InstallationTests(unittest.TestCase):
+    def test_staged_installer_loads_its_patch_owner_from_outside_import_path(self):
+        import shutil,subprocess,sys
+        with tempfile.TemporaryDirectory() as directory:
+            staged=Path(directory)/'staged/scripts/pinokio'
+            staged.mkdir(parents=True)
+            for name in ('bootstrap.py','hi3d_source.py','hi3d-memory-patch.json'):
+                shutil.copy2(Path(bootstrap.__file__).with_name(name),staged/name)
+            # Preview 36's updater loads the candidate by file path before Git
+            # installs its new files. Neither the old checkout nor sys.path has
+            # the new correction owner yet.
+            code='''import importlib.util,sys
+from pathlib import Path
+root=Path(sys.argv[1])
+spec=importlib.util.spec_from_file_location('_foundry_staged_bootstrap',root/'bootstrap.py')
+candidate=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(candidate)
+assert Path(candidate.hi3d_source.__file__).resolve()==(root/'hi3d_source.py').resolve()
+assert candidate.hi3d_source.contract()['id']=='release-pass-buffers-v1'
+'''
+            result=subprocess.run([sys.executable,'-I','-c',code,str(staged)],cwd=directory,
+                                  capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+
     def test_download_identifies_client_and_verifies_checksum(self):
         import hashlib,io
         data=b'archive contents'
@@ -39,7 +62,7 @@ class InstallationTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(),b'previous archive')
 
     def test_managed_python_ignores_conflicting_pinokio_preference(self):
-        with patch.dict(bootstrap.os.environ,{'UV_PYTHON_PREFERENCE':'only-system'}), patch.object(bootstrap,'capture',return_value='python310') as capture:
+        with patch.object(bootstrap.os, 'environ', {**bootstrap.os.environ, 'UV_PYTHON_PREFERENCE': 'only-system'}), patch.object(bootstrap,'capture',return_value='python310') as capture:
             self.assertEqual(bootstrap.managed_python('uv','3.10'),'python310')
             self.assertNotIn('UV_PYTHON_PREFERENCE',capture.call_args.kwargs['env'])
             self.assertEqual(bootstrap.os.environ['UV_PYTHON_PREFERENCE'],'only-system')

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0-preview.37: Installation and Hi3D maintenance patch
+
+- Fix Windows Pinokio installation when an inherited package-age cutoff excludes dependencies from the PyTorch index. Keep the exception scoped to the pinned host and finishing-worker CUDA packages; other package installs retain the existing policy.
+- Use 1024 Hi3D refinement for new Single Image or Text runs instead of starting at 1536. Preserve explicitly saved settings, including 1536, when reopening or resuming a run.
+- Apply a verified correction to the pinned Pinokio-managed Hi3D source that releases completed refinement-pass buffers before the next pass and final postprocessing. Install and Repair verify the correction and refuse to overwrite unknown source edits.
+- Refuse refinement startup when available RAM, Windows commit headroom or GPU memory is already critically low, and retain bounded worker failure details. These checks do not predict peak memory or guarantee a particular GPU will fit every asset.
+- This maintenance release keeps the existing interface and rigging capabilities. The larger rigging/workspace update is not included.
+- Thanks to [@arkinou](https://pinokio.co/posts/01m9869dwq6tsjf1y3qes0908w) for the Windows installation report and [@cocktailpeanut](https://pinokio.co/posts/01m879230v25j12sta1b3v9fcf) for the slow-run and memory-crash report.
+
 ## 0.1.0-preview.36 — Local AI auto-rigging and agent-driven refinement
 
 - Add the **Rig a Character** wizard to Choose a Workflow, History and finished mesh exports. The source variant stays intact and the rigged GLB and editable skeleton metadata save to a separate ZIP in History.

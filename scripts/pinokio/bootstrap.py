@@ -2,6 +2,7 @@
 from __future__ import annotations
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,11 @@ import subprocess
 import sys
 import urllib.request
 import zipfile
+# Older updaters load this staged installer before checking out its new files.
+# Resolve the correction owner beside this file, independently of their sys.path.
+_hi3d_spec=importlib.util.spec_from_file_location('_foundry_hi3d_source',Path(__file__).with_name('hi3d_source.py'))
+hi3d_source=importlib.util.module_from_spec(_hi3d_spec)
+_hi3d_spec.loader.exec_module(hi3d_source)
 
 
 class Layout:
@@ -58,6 +64,15 @@ def capture(arguments,cwd=None,env=None):
     return subprocess.check_output([str(v) for v in arguments],cwd=cwd,env=env,text=True).strip()
 
 
+def install_torch(uv, python, torch_version, torchvision_version, index_url):
+    # PyTorch's index mirrors dependencies without reliable upload timestamps.
+    # Exempt only this pinned CUDA install from inherited Pinokio age cutoffs;
+    # ordinary PyPI requirement installs keep the caller's policy.
+    run([uv, 'pip', 'install', '--python', python,
+         'torch==' + torch_version, 'torchvision==' + torchvision_version,
+         '--index-url', index_url, '--exclude-newer', 'false'])
+
+
 def managed_python(uv,version):
     # Pinokio may set the legacy preference; uv rejects it together with this flag.
     env=os.environ.copy()
@@ -65,8 +80,10 @@ def managed_python(uv,version):
     return capture([uv,'python','find','--managed-python',version],env=env)
 
 
-def checkout(spec,destination):
+def checkout(spec,destination,*,prepare=None):
     destination=Path(destination)
+    if prepare is not None and destination.exists():
+        prepare(destination)
     if not destination.exists():
         destination.parent.mkdir(parents=True,exist_ok=True)
         run(['git','clone',spec['repository'],destination])
@@ -79,6 +96,31 @@ def checkout(spec,destination):
         raise ValueError(f'Unexpected repository at {destination}')
     run(['git','fetch','origin',spec['revision']],destination)
     run(['git','checkout','--detach',spec['revision']],destination)
+
+
+def ensure_hi3d_patch(layout, state):
+    """Revalidate bytes even when the install step receipt is already current."""
+    key='Hi3D source memory correction'
+    identity=hi3d_source.fingerprint()
+    try:
+        if state.values.get(key)==identity:
+            hi3d_source.apply(layout.hi3d)
+        else:
+            state.run(key,identity,lambda:hi3d_source.apply(layout.hi3d))
+        return hi3d_source.verify(layout.hi3d)
+    except Exception:
+        state.values.pop(key,None)
+        atomic_json(state.path,state.values)
+        raise
+
+
+def prepare_hi3d_inference(layout):
+    checkout({'repository':'https://github.com/hi3d-official/Hi3Dv1.0.git',
+              'revision':'23dcc684bc6e1fab86ecafb99ec5270edad122f9'},layout.hi3d/'upstream'/'Hi3Dv1.0')
+    # Align verified source images before the worker checks its manifest. This
+    # also supports clean LF checkouts on Windows without changing Git settings.
+    hi3d_source.apply(layout.hi3d)
+    run([layout.hi3d/'.venv'/'Scripts'/'python.exe','-m','hi3d_workbench.worker','--diagnose','--probe'],cwd=layout.hi3d)
 
 
 def extract_checked(archive,destination):
@@ -189,7 +231,8 @@ def install(root,source=None,repair=False):
     def pip(python,*args):run([uv,'pip','install','--python',python,*args])
     for key,dest in [('comfyui',layout.comfy),('trellis_wrapper',layout.trellis),('hi3d_workbench',layout.hi3d)]:
         spec=manifest[key]
-        step(key+' source',spec,lambda s=spec,d=dest:checkout(s,d))
+        step(key+' source',spec,lambda s=spec,d=dest,k=key:checkout(s,d,
+             prepare=hi3d_source.restore_for_checkout if k=='hi3d_workbench' else None))
     host=manifest['comfyui'];worker=manifest['trellis_wrapper']
     orbit_nodes=manifest.get('orbit_kjnodes')
     if orbit_nodes:
@@ -206,24 +249,24 @@ def install(root,source=None,repair=False):
     requirements.write_text('\n'.join(line for line in original.splitlines() if not line.startswith('comfyui-frontend-package'))+'\n'+
         '\n'.join(host['packages']+orbit_packages)+'\ncomfyui-frontend-package=='+host['frontend']+'\n',encoding='utf-8')
     torch_index='https://download.pytorch.org/whl/cu130'
-    step('host CUDA packages',[host['torch'],host['torchvision']],lambda:pip(layout.host_python,
-         'torch=='+host['torch'],'torchvision=='+host['torchvision'],'--index-url',torch_index))
+    step('host CUDA packages',[host['torch'],host['torchvision']],lambda:install_torch(uv,layout.host_python,
+         host['torch'],host['torchvision'],torch_index))
     step('ComfyUI packages',[requirements.read_text(),(source/'comfyui_asset_workshop'/'requirements.txt').read_text()],lambda:pip(layout.host_python,'-r',requirements,'-r',source/'comfyui_asset_workshop'/'requirements.txt'))
-    step('worker CUDA packages',[worker['torch'],worker['torchvision']],lambda:pip(layout.worker_python,
-         'torch=='+worker['torch'],'torchvision=='+worker['torchvision'],'--index-url',torch_index))
+    step('worker CUDA packages',[worker['torch'],worker['torchvision']],lambda:install_torch(uv,layout.worker_python,
+         worker['torch'],worker['torchvision'],torch_index))
     worker_requirements=source/'requirements-worker-windows.txt'
     step('finishing packages',worker_requirements.read_text(),lambda:pip(layout.worker_python,'-r',worker_requirements))
     wheels=native_wheels(layout.trellis/worker['wheel_directory'],worker['wheel_abi'])
     step('native finishing wheels',[worker['revision'],[p.name for p in wheels]],lambda:pip(layout.worker_python,*wheels))
     def setup_hi3d():
+        hi3d_source.restore_for_checkout(layout.hi3d)
         run([uv,'python','install',manifest['hi3d_workbench']['python']])
         python=managed_python(uv,manifest['hi3d_workbench']['python'])
         for command in hi3d_setup_commands(layout.hi3d,Path(python)):
             run(command,cwd=layout.hi3d)
-        checkout({'repository':'https://github.com/hi3d-official/Hi3Dv1.0.git',
-                  'revision':'23dcc684bc6e1fab86ecafb99ec5270edad122f9'},layout.hi3d/'upstream'/'Hi3Dv1.0')
-        run([layout.hi3d/'.venv'/'Scripts'/'python.exe','-m','hi3d_workbench.worker','--diagnose','--probe'],cwd=layout.hi3d)
+        prepare_hi3d_inference(layout)
     step('Hi3D software',manifest['hi3d_workbench'],setup_hi3d)
+    hi3d_patch=ensure_hi3d_patch(layout,state)
     step('agent MCP',manifest['mcp'],lambda:pip(layout.mcp_python,'mcp=='+manifest['mcp']['sdk']))
     blender_spec=manifest['blender_portable'];archive=layout.state/'downloads'/blender_spec['filename']
     blender=layout.software/blender_spec['folder']/'blender.exe'
@@ -250,7 +293,8 @@ def install(root,source=None,repair=False):
         probe_orbit_nodes(layout)
     run([layout.mcp_python,'-c','from mcp.server import MCPServer; print("MCP imports OK")'])
     record={'schema':1,'version':manifest['version'],'blender':str(blender.relative_to(layout.root)),
-            'models_downloaded_by_installer':False,'hi3d_workspace':str(layout.hi3d.relative_to(layout.root))}
+            'models_downloaded_by_installer':False,'hi3d_workspace':str(layout.hi3d.relative_to(layout.root)),
+            'hi3d_source_patch':hi3d_patch}
     atomic_json(layout.state/'installed.json',record)
     print('Foundry software is installed. Model weights download only on first use.',flush=True)
     return record

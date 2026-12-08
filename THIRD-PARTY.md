@@ -15,6 +15,8 @@ Key dependencies include ComfyUI (GPL-3.0), Blender (GPL-3.0), Pixal3D (MIT), TR
 
 The Hi3D client bridge is adapted from the T8 workbench. Its MIT notice is retained in `comfyui_asset_workshop/licenses/Hi3D-Workbench-MIT.txt`. Downloaded worker software remains upstream software with its own notices. The public package does not redistribute model weights.
 
+The Pinokio installer applies the local `release-pass-buffers-v1` correction only to verified Hi3D source revision `23dcc684bc6e1fab86ecafb99ec5270edad122f9` and updates its source-integrity manifest. The correction retains Hi3D's existing terms; it does not grant additional model or commercial rights. The source-only regression fixture retains that pinned workbench/inference source for patch validation, contains no model weights, and is excluded from the runtime release archive. See the retained [Hi3D license](comfyui_asset_workshop/licenses/pipeline/Hi3D-Open-License-v1.md) and [workbench notice](comfyui_asset_workshop/licenses/pipeline/Hi3D-T8-workbench-NOTICE.md).
+
 The texture worker downloads DINOv3 from https://huggingface.co/visualbruno/dinov3-vitl16-pretrain-lvd1689m at revision `8463e34549282813c2cbf67241b27c6fe8fa6321`, following the existing ComfyUI-Trellis2 download source. The three files retain the original expected SHA-256 hashes in `models.lock.json`; only their acquisition source changed. Public download availability does not replace the DINOv3 license, retained in `licenses/pipeline/DINOv3-LICENSE.md` inside the custom-node package. Export metadata records the acquisition repository, revision and hashes.
 
 Powered by Hi3D 1.0 - http://hi3d.ai/

@@ -12,6 +12,28 @@ from foundry.workflows.image_to_3d.runs import WizardRuns
 from foundry.workflows.image_to_3d.prompts import bind_references
 
 class RecoveryTests(unittest.IsolatedAsyncioTestCase):
+    def test_single_default_change_preserves_saved_resolution_and_geometry_on_update(self):
+        from PIL import Image
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory).resolve();Image.new('RGB',(8,8),'white').save(root/'image.png')
+            parser=lambda raw,available:SimpleNamespace(variants={k:v['formats'] for k,v in json.loads(raw)['variants'].items()})
+            service=WizardRuns(root/'state',root,root,None,None,lambda:False,parser,{'detailed':('Detailed',['glb'])})
+            data={'method':'single-image','name':'Saved asset','references':[{'id':'primary','filename':'image.png','role':'primary','description':''}],
+                  'selection':{'variants':{'detailed':{'formats':['glb']}}},'overrides':{'refine_resolution':1536}}
+            created=service.create(data);run=service.get(created['id'])
+            run['overrides']={}  # Historical default1536 was resolved, not an explicit override.
+            checkpoint=root/'saved.glb';checkpoint.write_bytes(b'preserved coarse geometry')
+            run['checkpoints']['decoded']=str(checkpoint)
+            run['stages']['geometry']={'fingerprint':service.fingerprint(run,'geometry')}
+            service.save(run)
+            updated=service.update(run['id'],{**data,'overrides':{}})
+            self.assertEqual(updated['settings']['refine_resolution'],1536)
+            updated=service.update(run['id'],{**data,'overrides':{'refine_resolution':1024}})
+            self.assertEqual(updated['settings']['refine_resolution'],1024)
+            self.assertEqual(service.get(run['id'])['checkpoints']['decoded'],str(checkpoint))
+            self.assertEqual(checkpoint.read_bytes(),b'preserved coarse geometry')
+
     async def test_completed_prompt_is_adopted_after_restart_without_submission(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp);out=root/'output';out.mkdir();(out/'mesh.glb').write_bytes(b'preserved result')

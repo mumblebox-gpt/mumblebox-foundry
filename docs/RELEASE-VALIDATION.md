@@ -16,6 +16,24 @@ Use this checklist for the release commit and publication. Record the version, c
 2. **Verify the public artifacts.** Check the GitHub tag, public download, and SHA-256. Update the GitHub repository description and verify the public About text reflects current workflows, integrations and languages. Confirm the commit appears under **Recent commits** on the public Pinokio listing. For releases with an announcement or demo, verify that the public post opens and its images and video player work. Confirm the public ZIP through the sidebar Update flow and record what actually happened.
 3. **Record recovery and remaining proof.** Identify the last known-good public tag and the supported repair steps. If a check fails after publication, log the exact step, affected versions and next action in the validation entry. Keep public release assets tied to their tags and use a new version for a corrected package. Record each missing item as pending until verified.
 
+# Preview 0.1.0-preview.37 validation
+
+**Previous public release:** `v0.1.0-preview.36`. **Environment:** Windows x64/NVIDIA, Pinokio 8.4.1, clean CPython 3.13.14 release-check environment, Node 24.17.0 and MCP SDK 2.3.0. This patch is based on public commit `4d215c7`; the separate unfinished rigging/workspace checkout was not packaged. The final tag, commit and ZIP checksum are recorded in the public release and its checksum asset.
+
+| Check | Status | Evidence |
+| --- | --- | --- |
+| Automated Windows release checks | Passed | Version, encoding, launcher, packaging, frontend, localization, installer and MCP checks passed. The suite includes 48 Pinokio tests. The actual stdio catalog matches Preview 36. |
+| Cutoff regression | Passed | Real uv against a local-only package-index fixture reproduces dependency rejection under the reported cutoff and succeeds with the scoped CUDA-install exception. A separate real Pinokio installation inherited the exact `2026-12-04T11:29:50.8470048Z` cutoff, confirmed in its running installer process, and completed both pinned CUDA installs. |
+| Installed software and Hi3D | Passed | Normal Install and Repair completed in the separate installation. The actual patched Hi3D diagnose/probe and host, finishing, texture, native-node and MCP imports passed without downloading model weights. The installation record identifies `release-pass-buffers-v1`. |
+| Saved data and recovery | Passed | After Repair and restart, all nine captured durable files, including saved drafts and settings, matched their original SHA-256 hashes. Offline Repair temporarily uses the default service port; normal startup restored the installation's saved service URL. |
+| Installed settings and controls | Passed | The generated MCP configuration discovered 48 tools, read new Single Image default 1024, reopened saved 1536 unchanged and applied an explicit 1024 choice. Through the real local Pinokio launcher, the wizard displayed `1024 · Default`; the selector accepted 1536 at 200% text and was restored to 1024 and the original text size. No generation was started. |
+| Legacy Update loader | Passed | A regression loads the real staged installer using Preview 36's file-loader mechanism, without adding the new helper to the old import path. It failed before the fix and passed after exact sibling loading. |
+| Independent source/package review | Passed | The reviewed candidate contains only the scoped installer, Hi3D, default/resume and release-metadata changes. No unfinished workspace/rigging additions, test fixtures, local state or model files appear in the runtime ZIP. The source-only regression fixture is retained in Git for CI. |
+| Public artifacts and sidebar Update | Pending publication | Verify the exact committed ZIP against its tag archive, publish it, then complete the real previous-version Update and already-current checks. Record the public results in the release evidence. |
+| Pinokio announcement | Approved, pending publication | Brian reviewed the personal/community announcement and authorized posting after release verification. Credit both @arkinou and @cocktailpeanut; describe upcoming workspace/accessibility work separately from this patch. |
+
+These checks qualify installation, source correction, default/resume behavior and the tested controls. They do not reproduce the reporter's particular 20 GB GPU crash, quantify speed or peak-memory savings, or establish that every asset fits a given GPU.
+
 # Preview 0.1.0-preview.36 validation
 
 **Previous public release** `v0.1.0-preview.35`. **Staging environment** Windows, Comfy Desktop 1.1.9 / ComfyUI 0.45.2, Blender 5.2.2 LTS, Node 24 and pinned MCP SDK 2.3.0. Tag and archived payload identity are verified in the public release.

@@ -55,7 +55,7 @@ def inventory(root=ROOT):
     demo = root / "docs/demos/2026-11-ray-gun"
     files.extend(demo / name for name in ("README.md", "provenance.json", "red-comet-poster.jpg"))
     files+=[root/"scripts"/name for name in ("install_foundry.py","install_hairdeck.py","probe_hairdeck.py","probe_hair_color.py","build_release.py","requirements-hair-windows.txt")]
-    files+=[root/"scripts"/"pinokio"/name for name in ("bootstrap.py","runtime.py","maintenance.py","connect_agent.py","hi3d_entry.py")]
+    files+=[root/"scripts"/"pinokio"/name for name in ("bootstrap.py","runtime.py","maintenance.py","connect_agent.py","hi3d_entry.py","hi3d_source.py","hi3d-memory-patch.json")]
     files+=[p for p in pack.iterdir() if p.is_file() and p.suffix in EXTENSIONS and p.name not in ("README.md","PIPELINE.md")]
     for directory in DIRECTORIES:
         for path in (pack/directory).rglob("*"):

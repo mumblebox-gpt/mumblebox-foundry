@@ -56,6 +56,7 @@ AssetWorkshop/
 *.blend
 *.blend1
 *.zip
+!scripts/pinokio/fixtures/hi3d-23dcc684-source.zip
 *.7z
 *.log
 *.db

@@ -3,7 +3,7 @@ from ..image_to_3d.definition import DEFAULTS as BASE,resolve_settings as base_s
 METHOD='single-image'
 OFFSET=500000
 MOGE_MODEL_KEY = "moge2_fp16"
-DEFAULTS={**BASE,'shape_resolution':1024,'shape_seed':42,'geometry_model':'pixal3d','export_grounding':'level'}
+DEFAULTS={**BASE,'shape_resolution':1024,'refine_resolution':1024,'shape_seed':42,'geometry_model':'pixal3d','export_grounding':'level'}
 
 def validate_references(refs):
     if not isinstance(refs,list) or len(refs)!=1 or not isinstance(refs[0],dict) or not isinstance(refs[0].get('filename'),str):
@@ -11,6 +11,7 @@ def validate_references(refs):
 
 def resolve_settings(profile,overrides):
     copy=dict(overrides)
+    copy.setdefault('refine_resolution', DEFAULTS['refine_resolution'])
     grounding=copy.pop('export_grounding','level')
     if grounding not in ('level','place','original'):raise ValueError('Choose a supported floor placement mode.')
     seed=copy.pop('shape_seed',42);model=copy.pop('geometry_model','pixal3d')
